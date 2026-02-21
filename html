@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monte Carlo · Dashboard X</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:        #080c14;
+      --bg2:       #0d1320;
+      --surface:   rgba(255,255,255,0.04);
+      --surface2:  rgba(255,255,255,0.07);
+      --border:    rgba(255,255,255,0.08);
+      --border2:   rgba(255,255,255,0.14);
+      --blue:      #3b82f6;
+      --blue-glow: rgba(59,130,246,0.35);
+      --cyan:      #06b6d4;
+      --cyan-glow: rgba(6,182,212,0.3);
+      --green:     #10b981;
+      --green-glow:rgba(16,185,129,0.3);
+      --red:       #f43f5e;
+      --red-glow:  rgba(244,63,94,0.3);
+      --amber:     #f59e0b;
+      --purple:    #a855f7;
+      --text:      #e2e8f0;
+      --text2:     #94a3b8;
+      --text3:     #475569;
+      --sidebar-w: 220px;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;min-height:100vh;display:flex;overflow:hidden;}
+    body::before{content:'';position:fixed;top:-200px;left:-200px;width:600px;height:600px;background:radial-gradient(circle,rgba(59,130,246,0.08) 0%,transparent 70%);pointer-events:none;z-index:0;}
+    body::after{content:'';position:fixed;bottom:-200px;right:-200px;width:600px;height:600px;background:radial-gradient(circle,rgba(168,85,247,0.07) 0%,transparent 70%);pointer-events:none;z-index:0;}
+
+    /* Sidebar */
+    .sidebar{width:var(--sidebar-w);min-height:100vh;background:rgba(13,19,32,0.85);border-right:1px solid var(--border);backdrop-filter:blur(20px);display:flex;flex-direction:column;padding:24px 0;position:fixed;top:0;left:0;z-index:100;}
+    .logo{display:flex;align-items:center;gap:10px;padding:0 20px 24px;border-bottom:1px solid var(--border);}
+    .logo-icon{width:34px;height:34px;background:linear-gradient(135deg,var(--blue),var(--purple));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 20px var(--blue-glow);flex-shrink:0;}
+    .logo-text{font-size:17px;font-weight:700;letter-spacing:-0.3px;}
+    .logo-text span{color:var(--blue);}
+    .nav{padding:16px 12px;flex:1;}
+    .nav-label{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);padding:0 8px;margin-bottom:6px;margin-top:14px;}
+    .nav-label:first-child{margin-top:0;}
+    .nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;transition:all 0.15s;margin-bottom:2px;}
+    .nav-item:hover{background:var(--surface2);color:var(--text);}
+    .nav-item.active{background:rgba(59,130,246,0.15);color:var(--blue);box-shadow:inset 3px 0 0 var(--blue);}
+    .nav-icon{font-size:14px;width:18px;text-align:center;}
+    .sidebar-footer{padding:14px 20px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);line-height:1.6;}
+
+    /* Main */
+    .main{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-height:100vh;overflow-y:auto;position:relative;z-index:1;}
+
+    /* Topbar */
+    .topbar{display:flex;align-items:center;justify-content:space-between;padding:15px 28px;border-bottom:1px solid var(--border);background:rgba(8,12,20,0.7);backdrop-filter:blur(20px);position:sticky;top:0;z-index:50;}
+    .topbar-title h2{font-size:17px;font-weight:700;letter-spacing:-0.3px;}
+    .topbar-title p{font-size:11px;color:var(--text2);margin-top:1px;}
+    .topbar-right{display:flex;align-items:center;gap:10px;}
+    .badge-live{display:flex;align-items:center;gap:6px;padding:5px 12px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:20px;font-size:11px;font-weight:600;color:var(--green);letter-spacing:0.5px;}
+    .live-dot{width:6px;height:6px;background:var(--green);border-radius:50%;animation:blink 1.5s ease infinite;}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+    .run-btn{display:flex;align-items:center;gap:8px;padding:9px 20px;background:linear-gradient(135deg,var(--blue),#6366f1);border:none;border-radius:8px;color:#fff;font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 20px var(--blue-glow);letter-spacing:0.3px;}
+    .run-btn:hover{transform:translateY(-1px);box-shadow:0 6px 28px var(--blue-glow);}
+    .run-btn:active{transform:translateY(0);}
+    .run-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none;}
+
+    /* Content */
+    .content{padding:22px 28px;display:flex;flex-direction:column;gap:18px;}
+
+    /* KPI row */
+    .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+    .kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px;backdrop-filter:blur(10px);position:relative;overflow:hidden;transition:border-color 0.2s;}
+    .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent-color,rgba(59,130,246,0.5)),transparent);}
+    .kpi:hover{border-color:var(--border2);}
+    .kpi-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+    .kpi-label{font-size:10.5px;font-weight:500;color:var(--text2);letter-spacing:0.5px;text-transform:uppercase;}
+    .kpi-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;}
+    .kpi-value{font-size:24px;font-weight:700;font-family:'JetBrains Mono',monospace;letter-spacing:-1px;line-height:1;}
+    .kpi-sub{font-size:10px;color:var(--text3);margin-top:5px;font-family:'JetBrains Mono',monospace;}
+    .kpi-blue{--accent-color:rgba(59,130,246,0.5);} .kpi-blue .kpi-value{color:var(--blue);} .kpi-blue .kpi-icon{background:rgba(59,130,246,0.12);color:var(--blue);}
+    .kpi-cyan{--accent-color:rgba(6,182,212,0.5);} .kpi-cyan .kpi-value{color:var(--cyan);} .kpi-cyan .kpi-icon{background:rgba(6,182,212,0.12);color:var(--cyan);}
+    .kpi-green{--accent-color:rgba(16,185,129,0.5);} .kpi-green .kpi-value{color:var(--green);} .kpi-green .kpi-icon{background:rgba(16,185,129,0.12);color:var(--green);}
+    .kpi-amber{--accent-color:rgba(245,158,11,0.5);} .kpi-amber .kpi-value{color:var(--amber);} .kpi-amber .kpi-icon{background:rgba(245,158,11,0.12);color:var(--amber);}
+
+    /* Mid row */
+    .mid-row{display:grid;grid-template-columns:260px 1fr;gap:14px;}
+
+    /* Card */
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;backdrop-filter:blur(10px);}
+    .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+    .card-title{font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:8px;}
+    .card-dot{width:7px;height:7px;border-radius:50%;background:var(--blue);box-shadow:0 0 8px var(--blue);}
+    .card-meta{font-size:11px;color:var(--text3);}
+
+    /* Toggle */
+    .toggle-row{display:flex;background:rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:9px;padding:3px;gap:3px;margin-bottom:16px;}
+    .toggle-btn{flex:1;padding:7px;border:none;background:transparent;border-radius:7px;font-family:'Outfit',sans-serif;font-size:12px;font-weight:600;color:var(--text2);cursor:pointer;letter-spacing:1px;text-transform:uppercase;transition:all 0.15s;}
+    .toggle-btn:hover{color:var(--text);}
+    .toggle-btn.active.call{background:linear-gradient(135deg,rgba(16,185,129,0.3),rgba(6,182,212,0.2));color:var(--green);box-shadow:0 0 12px rgba(16,185,129,0.2);}
+    .toggle-btn.active.put{background:linear-gradient(135deg,rgba(244,63,94,0.3),rgba(245,158,11,0.1));color:var(--red);box-shadow:0 0 12px var(--red-glow);}
+
+    /* Fields */
+    .field{margin-bottom:14px;}
+    .field-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;}
+    .field-label{font-size:11px;font-weight:500;color:var(--text2);letter-spacing:0.3px;}
+    .field-val{font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;color:var(--blue);background:rgba(59,130,246,0.1);padding:2px 7px;border-radius:5px;}
+    input[type=range]{width:100%;height:4px;appearance:none;background:rgba(255,255,255,0.08);border-radius:2px;outline:none;cursor:pointer;}
+    input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:#fff;border-radius:50%;border:3px solid var(--blue);box-shadow:0 0 10px var(--blue-glow);transition:transform 0.1s;}
+    input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2);}
+
+    /* Progress */
+    .progress-wrap{height:3px;background:var(--border);border-radius:2px;margin-top:12px;overflow:hidden;}
+    .progress-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan));width:0%;transition:width 0.2s;border-radius:2px;box-shadow:0 0 8px var(--cyan-glow);}
+
+    /* Mini stats */
+    .mini-stats{margin-top:16px;}
+    .mini-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;}
+    .mini-row:last-child{border-bottom:none;}
+    .mini-row span:first-child{color:var(--text2);}
+    .mini-row strong{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--text);}
+
+    /* Chart */
+    .chart-wrap{position:relative;}
+    canvas{display:block;width:100%;}
+
+    /* Legend */
+    .legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+    .legend-item{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);}
+    .legend-line{width:18px;height:2px;border-radius:1px;}
+
+    /* Bottom row */
+    .bottom-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+
+    ::-webkit-scrollbar{width:5px;}
+    ::-webkit-scrollbar-track{background:transparent;}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+  </style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">📈</div>
+    <div class="logo-text">Dash<span>X</span></div>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">Overview</div>
+    <div class="nav-item active"><span class="nav-icon">⬡</span> Simulator</div>
+    <div class="nav-item"><span class="nav-icon">◈</span> Analytics</div>
+    <div class="nav-item"><span class="nav-icon">○</span> Portfolios</div>
+    <div class="nav-label">Tools</div>
+    <div class="nav-item"><span class="nav-icon">◇</span> Greeks Calc</div>
+    <div class="nav-item"><span class="nav-icon">◈</span> Vol Surface</div>
+    <div class="nav-item"><span class="nav-icon">⬡</span> Backtesting</div>
+    <div class="nav-label">System</div>
+    <div class="nav-item"><span class="nav-icon">○</span> Preferences</div>
+  </nav>
+  <div class="sidebar-footer">
+    Monte Carlo Pricer v2.0<br>
+    GBM · Black–Scholes Model
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <div class="topbar-title">
+      <h2>Option Pricing Simulator</h2>
+      <p>Monte Carlo · Geometric Brownian Motion</p>
+    </div>
+    <div class="topbar-right">
+      <div class="badge-live"><div class="live-dot"></div>LIVE</div>
+      <button class="run-btn" id="runBtn" onclick="runSim()">▶ &nbsp;Run Simulation</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- KPIs -->
+    <div class="kpi-row">
+      <div class="kpi kpi-blue">
+        <div class="kpi-header">
+          <div class="kpi-label">MC Option Price</div>
+          <div class="kpi-icon">$</div>
+        </div>
+        <div class="kpi-value" id="mcPrice">—</div>
+        <div class="kpi-sub" id="ciRange">95% CI: —</div>
+      </div>
+      <div class="kpi kpi-cyan">
+        <div class="kpi-header">
+          <div class="kpi-label">Black–Scholes Price</div>
+          <div class="kpi-icon">⊞</div>
+        </div>
+        <div class="kpi-value" id="bsPrice">—</div>
+        <div class="kpi-sub">Analytical Formula</div>
+      </div>
+      <div class="kpi kpi-green">
+        <div class="kpi-header">
+          <div class="kpi-label">ITM Probability</div>
+          <div class="kpi-icon">%</div>
+        </div>
+        <div class="kpi-value" id="itmProb">—</div>
+        <div class="kpi-sub">At Expiry</div>
+      </div>
+      <div class="kpi kpi-amber">
+        <div class="kpi-header">
+          <div class="kpi-label">Std. Error</div>
+          <div class="kpi-icon">±</div>
+        </div>
+        <div class="kpi-value" id="stdErr">—</div>
+        <div class="kpi-sub" id="nDisplay">— paths</div>
+      </div>
+    </div>
+
+    <!-- Mid: controls + price paths -->
+    <div class="mid-row">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-dot"></div>Parameters</div>
+        </div>
+        <div class="toggle-row">
+          <button class="toggle-btn call active" id="callBtn" onclick="setType('call')">Call</button>
+          <button class="toggle-btn put" id="putBtn" onclick="setType('put')">Put</button>
+        </div>
+        <div class="field">
+          <div class="field-row"><span class="field-label">Spot Price (S₀)</span><span class="field-val" id="sVal">$100</span></div>
+          <input type="range" id="spotPrice" min="20" max="300" value="100" oninput="upd('sVal','$',this.value,0)">
+        </div>
+        <div class="field">
+          <div class="field-row"><span class="field-label">Strike Price (K)</span><span class="field-val" id="kVal">$100</span></div>
+          <input type="range" id="strikePrice" min="20" max="300" value="100" oninput="upd('kVal','$',this.value,0)">
+        </div>
+        <div class="field">
+          <div class="field-row"><span class="field-label">Volatility (σ)</span><span class="field-val" id="vVal">20.0%</span></div>
+          <input type="range" id="volatility" min="1" max="100" value="20" oninput="upd('vVal','',this.value,1,'%')">
+        </div>
+        <div class="field">
+          <div class="field-row"><span class="field-label">Risk-Free Rate (r)</span><span class="field-val" id="rVal">5.0%</span></div>
+          <input type="range" id="riskFree" min="0" max="25" value="5" step="0.5" oninput="upd('rVal','',this.value,1,'%')">
+        </div>
+        <div class="field">
+          <div class="field-row"><span class="field-label">Time to Expiry (T)</span><span class="field-val" id="tVal">1.00 yr</span></div>
+          <input type="range" id="timeExp" min="1" max="36" value="12" oninput="updT(this.value)">
+        </div>
+        <div class="field">
+          <div class="field-row"><span class="field-label">Simulations (N)</span><span class="field-val" id="nVal">1,000</span></div>
+          <input type="range" id="numSims" min="100" max="5000" step="100" value="1000" oninput="updN(this.value)">
+        </div>
+        <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="mini-stats">
+          <div class="mini-row"><span>Final Min</span><strong id="fpMin">—</strong></div>
+          <div class="mini-row"><span>Final Max</span><strong id="fpMax">—</strong></div>
+          <div class="mini-row"><span>Final Mean</span><strong id="fpMean">—</strong></div>
+          <div class="mini-row"><span>Final σ</span><strong id="fpStd">—</strong></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-dot" style="background:var(--cyan);box-shadow:0 0 8px var(--cyan)"></div>Price Paths</div>
+          <span class="card-meta" id="pathsNote">Awaiting simulation…</span>
+        </div>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-line" style="background:rgba(59,130,246,0.5)"></div>Paths</div>
+          <div class="legend-item"><div class="legend-line" style="background:var(--cyan)"></div>Mean</div>
+          <div class="legend-item"><div class="legend-line" style="background:rgba(255,255,255,0.45)"></div>Strike K</div>
+        </div>
+        <div class="chart-wrap"><canvas id="pathChart" height="285"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Bottom row -->
+    <div class="bottom-row">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-dot" style="background:var(--purple);box-shadow:0 0 8px var(--purple)"></div>Final Price Distribution</div>
+          <div class="legend" style="margin-bottom:0;gap:10px">
+            <div class="legend-item"><div class="legend-line" style="background:var(--green)"></div>ITM</div>
+            <div class="legend-item"><div class="legend-line" style="background:var(--red)"></div>OTM</div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="distChart" height="160"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title"><div class="card-dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber)"></div>Convergence &amp; 95% CI</div>
+          <span class="card-meta">Price vs N</span>
+        </div>
+        <div class="chart-wrap"><canvas id="ciChart" height="160"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+let optType = 'call';
+
+function setType(t) {
+  optType = t;
+  document.getElementById('callBtn').className = 'toggle-btn call' + (t==='call'?' active':'');
+  document.getElementById('putBtn').className  = 'toggle-btn put'  + (t==='put' ?' active':'');
+}
+function upd(id,pre,val,dec,suf=''){document.getElementById(id).textContent=pre+parseFloat(val).toFixed(dec)+suf;}
+function updT(v){document.getElementById('tVal').textContent=(v/12).toFixed(2)+' yr';}
+function updN(v){document.getElementById('nVal').textContent=parseInt(v).toLocaleString();}
+
+async function runSim() {
+  const btn=document.getElementById('runBtn');
+  btn.disabled=true; btn.innerHTML='⟳ &nbsp;Computing…';
+  const pf=document.getElementById('progressFill');
+  pf.style.width='40%';
+
+  const payload={
+    spot:       parseFloat(document.getElementById('spotPrice').value),
+    strike:     parseFloat(document.getElementById('strikePrice').value),
+    volatility: parseFloat(document.getElementById('volatility').value)/100,
+    rate:       parseFloat(document.getElementById('riskFree').value)/100,
+    time:       parseFloat(document.getElementById('timeExp').value)/12,
+    simulations:parseInt(document.getElementById('numSims').value),
+    steps:252, type:optType
+  };
+
+    try {
+    const res=await fetch('/api/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await res.json();
+    if (d.error) { alert('Server error: ' + d.error); btn.disabled=false; btn.innerHTML='▶ &nbsp;Run Simulation'; return; }
+    pf.style.width='100%';
+
+    document.getElementById('mcPrice').textContent='$'+d.mc_price.toFixed(4);
+    document.getElementById('bsPrice').textContent='$'+d.bs_price.toFixed(4);
+    document.getElementById('itmProb').textContent=d.itm_prob.toFixed(1)+'%';
+    document.getElementById('stdErr').textContent='±'+d.std_error.toFixed(5);
+    document.getElementById('ciRange').textContent='95%: $'+d.ci_low.toFixed(3)+' – $'+d.ci_high.toFixed(3);
+    document.getElementById('nDisplay').textContent=d.n_simulations.toLocaleString()+' simulated';
+    document.getElementById('pathsNote').textContent=d.n_displayed+' paths shown';
+    const fp=d.final_prices;
+    document.getElementById('fpMin').textContent='$'+fp.min.toFixed(2);
+    document.getElementById('fpMax').textContent='$'+fp.max.toFixed(2);
+    document.getElementById('fpMean').textContent='$'+fp.mean.toFixed(2);
+    document.getElementById('fpStd').textContent='$'+fp.std.toFixed(2);
+
+    drawPaths(d,payload); drawDist(d,payload); drawCI(d,payload);
+    setTimeout(()=>{pf.style.width='0%';},900);
+  } catch(e){alert('Connection error: '+e.message+'\n\nMake sure Flask is running:\n  python app.py\nthen open http://localhost:5050');}
+  btn.disabled=false; btn.innerHTML='▶ &nbsp;Run Simulation';
+}
+
+function sc(canvas){
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=canvas.offsetWidth*dpr;
+  canvas.height=canvas.offsetHeight*dpr;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  return{ctx,W:canvas.offsetWidth,H:canvas.offsetHeight};
+}
+
+const PC=['rgba(59,130,246,0.22)','rgba(6,182,212,0.18)','rgba(168,85,247,0.16)','rgba(245,158,11,0.15)','rgba(16,185,129,0.15)'];
+
+function drawPaths(d,p){
+  const canvas=document.getElementById('pathChart');
+  const{ctx,W,H}=sc(canvas);
+  const pL=52,pR=14,pT=8,pB=30;
+  const cW=W-pL-pR,cH=H-pT-pB;
+  let mn=Infinity,mx=-Infinity;
+  d.sample_paths.forEach(path=>path.forEach(v=>{if(v<mn)mn=v;if(v>mx)mx=v;}));
+  mn=Math.min(mn,p.strike)*0.92; mx=Math.max(mx,p.strike)*1.08;
+  const tx=i=>pL+(i/d.steps)*cW;
+  const ty=v=>pT+(1-(v-mn)/(mx-mn))*cH;
+
+  ctx.strokeStyle='rgba(255,255,255,0.04)'; ctx.lineWidth=1;
+  for(let g=0;g<=5;g++){
+    const yy=pT+(g/5)*cH;
+    ctx.beginPath();ctx.moveTo(pL,yy);ctx.lineTo(W-pR,yy);ctx.stroke();
+    ctx.fillStyle='rgba(148,163,184,0.55)';ctx.font='10px JetBrains Mono,monospace';
+    ctx.textAlign='right';ctx.fillText('$'+((mx-(g/5)*(mx-mn)).toFixed(0)),pL-5,yy+4);
+  }
+  [0,0.25,0.5,0.75,1].forEach(pct=>{
+    ctx.fillStyle='rgba(148,163,184,0.5)';ctx.font='10px JetBrains Mono,monospace';
+    ctx.textAlign='center';ctx.fillText((pct*p.time).toFixed(2)+'y',pL+pct*cW,pT+cH+20);
+  });
+
+  d.sample_paths.forEach((path,i)=>{
+    ctx.beginPath();ctx.moveTo(tx(0),ty(path[0]));
+    for(let j=1;j<path.length;j++)ctx.lineTo(tx(j),ty(path[j]));
+    ctx.strokeStyle=PC[i%PC.length];ctx.lineWidth=0.8;ctx.stroke();
+  });
+
+  ctx.shadowColor='#06b6d4';ctx.shadowBlur=8;
+  ctx.beginPath();ctx.moveTo(tx(0),ty(d.mean_path[0]));
+  for(let j=1;j<d.mean_path.length;j++)ctx.lineTo(tx(j),ty(d.mean_path[j]));
+  ctx.strokeStyle='#06b6d4';ctx.lineWidth=2;ctx.stroke();
+  ctx.shadowBlur=0;
+
+  ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(pL,ty(p.strike));ctx.lineTo(W-pR,ty(p.strike));
+  ctx.strokeStyle='rgba(255,255,255,0.4)';ctx.lineWidth=1.2;ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(226,232,240,0.7)';ctx.textAlign='left';ctx.font='10px JetBrains Mono,monospace';
+  ctx.fillText('K=$'+p.strike.toFixed(0),pL+6,ty(p.strike)-5);
+}
+
+function drawDist(d,p){
+  const canvas=document.getElementById('distChart');
+  const{ctx,W,H}=sc(canvas);
+  const pL=50,pR=14,pT=8,pB=26;
+  const cW=W-pL-pR,cH=H-pT-pB;
+  const{counts,bins}=d.hist_data;
+  const maxC=Math.max(...counts);
+  const minB=bins[0],maxB=bins[bins.length-1];
+  const bx=v=>pL+(v-minB)/(maxB-minB)*cW;
+  const isCall=p.type==='call';
+
+  counts.forEach((c,i)=>{
+    const x1=bx(bins[i]),x2=bx(bins[i+1]),h=(c/maxC)*cH;
+    const mid=(bins[i]+bins[i+1])/2;
+    const itm=isCall?mid>p.strike:mid<p.strike;
+    const g=ctx.createLinearGradient(0,pT+cH-h,0,pT+cH);
+    if(itm){g.addColorStop(0,'rgba(16,185,129,0.75)');g.addColorStop(1,'rgba(16,185,129,0.2)');}
+    else{g.addColorStop(0,'rgba(244,63,94,0.65)');g.addColorStop(1,'rgba(244,63,94,0.15)');}
+    ctx.fillStyle=g;ctx.fillRect(x1,pT+cH-h,x2-x1-1,h);
+  });
+
+  const kx=bx(p.strike);
+  ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(kx,pT);ctx.lineTo(kx,pT+cH);
+  ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineWidth=1.2;ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='rgba(226,232,240,0.65)';ctx.font='10px JetBrains Mono,monospace';ctx.textAlign='center';
+  ctx.fillText('K',kx,pT+10);
+  [0,0.25,0.5,0.75,1].forEach(pct=>{
+    ctx.fillStyle='rgba(148,163,184,0.45)';ctx.textAlign='center';
+    ctx.fillText('$'+(minB+pct*(maxB-minB)).toFixed(0),pL+pct*cW,pT+cH+18);
+  });
+}
+
+function drawCI(d,p){
+  const canvas=document.getElementById('ciChart');
+  const{ctx,W,H}=sc(canvas);
+  const pL=54,pR=14,pT=12,pB=26;
+  const cW=W-pL-pR,cH=H-pT-pB;
+  const ns=[100,200,300,500,700,1000,1500,2000,3000,5000].filter(n=>n<=d.n_simulations);
+  if(ns.length<2)return;
+  const pts=ns.map(n=>{const se=d.std_error*Math.sqrt(d.n_simulations/n);return{n,price:d.mc_price,ci:1.96*se};});
+  const allV=pts.flatMap(pt=>[pt.price-pt.ci,pt.price+pt.ci]);
+  const minV=Math.min(...allV)*0.995,maxV=Math.max(...allV)*1.005;
+  const tx=i=>pL+(i/(pts.length-1))*cW;
+  const ty=v=>pT+(1-(v-minV)/(maxV-minV))*cH;
+
+  ctx.strokeStyle='rgba(255,255,255,0.04)';ctx.lineWidth=1;
+  for(let g=0;g<=4;g++){
+    const yy=pT+(g/4)*cH;ctx.beginPath();ctx.moveTo(pL,yy);ctx.lineTo(W-pR,yy);ctx.stroke();
+    ctx.fillStyle='rgba(148,163,184,0.5)';ctx.font='10px JetBrains Mono,monospace';ctx.textAlign='right';
+    ctx.fillText('$'+(maxV-(g/4)*(maxV-minV)).toFixed(3),pL-4,yy+4);
+  }
+
+  ctx.beginPath();ctx.moveTo(tx(0),ty(pts[0].price+pts[0].ci));
+  pts.forEach((_,i)=>ctx.lineTo(tx(i),ty(pts[i].price+pts[i].ci)));
+  pts.slice().reverse().forEach((_,i)=>ctx.lineTo(tx(pts.length-1-i),ty(pts[pts.length-1-i].price-pts[pts.length-1-i].ci)));
+  ctx.closePath();ctx.fillStyle='rgba(59,130,246,0.12)';ctx.fill();
+
+  ['top','bot'].forEach(w=>{
+    ctx.beginPath();ctx.moveTo(tx(0),ty(w==='top'?pts[0].price+pts[0].ci:pts[0].price-pts[0].ci));
+    pts.forEach((_,i)=>ctx.lineTo(tx(i),ty(w==='top'?pts[i].price+pts[i].ci:pts[i].price-pts[i].ci)));
+    ctx.strokeStyle='rgba(59,130,246,0.4)';ctx.lineWidth=1;ctx.stroke();
+  });
+
+  ctx.shadowColor='#f59e0b';ctx.shadowBlur=6;
+  ctx.beginPath();ctx.moveTo(tx(0),ty(pts[0].price));
+  pts.forEach((_,i)=>ctx.lineTo(tx(i),ty(pts[i].price)));
+  ctx.strokeStyle='#f59e0b';ctx.lineWidth=2;ctx.stroke();
+  ctx.shadowBlur=0;
+
+  pts.forEach((pt,i)=>{
+    if(i%2===0){ctx.fillStyle='rgba(148,163,184,0.45)';ctx.font='9px JetBrains Mono,monospace';ctx.textAlign='center';
+    ctx.fillText(pt.n>=1000?(pt.n/1000)+'k':pt.n,tx(i),pT+cH+18);}
+  });
+  ctx.fillStyle='rgba(148,163,184,0.4)';ctx.font='10px Outfit,sans-serif';ctx.textAlign='center';
+  ctx.fillText('Simulations (N)',pL+cW/2,H-4);
+}
+
+window.addEventListener('load',()=>{setTimeout(runSim,400);});
+</script>
+</body>
+</html>
